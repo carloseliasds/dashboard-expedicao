@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Controle de Expedição & Faturamento</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>body { background-color: #f8fafc; font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="text-slate-800">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 px-6 py-4 shadow-xs">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <span class="p-2 bg-indigo-600 rounded-lg text-white">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2"></path></svg>
+                    </span>
+                    Dashboard de Controle de Expedição
+                </h1>
+                <p class="text-sm text-slate-500 mt-1">Aba 'Fonte' | <b>Acúmulo e Junção de Múltiplos Arquivos Ativa</b></p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-3-3v6m4 8H7a2 2 0 01-2-2V5a2 2 0 012-2h55l5 5v11a2 2 0 01-2 2z"></path></svg>
+                    <span>Adicionar/Somar Arquivo Excel (.xlsx)</span>
+                    <input type="file" id="xlsxFileInput" accept=".xlsx, .xls" class="hidden" onchange="handleXLSXUpload(event)">
+                </label>
+                <button onclick="resetarDashboard()" class="bg-rose-600 hover:bg-rose-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm transition-all">Limpar Tudo</button>
+                <button onclick="toggleDataModal()" class="bg-slate-600 hover:bg-slate-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm transition-all">Gerenciar JSON</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs relative flex flex-col justify-between min-h-[175px]">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-indigo-600"></div>
+                <div class="border-b border-slate-100 pb-2 mb-2">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Faturado</p>
+                    <div class="flex items-center justify-between gap-1 text-[10px] text-slate-500 mt-1">
+                        <input type="date" id="date-start-fat" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                        <span>a</span>
+                        <input type="date" id="date-end-fat" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                    </div>
+                </div>
+                <div>
+                    <h3 id="kpi-fat-val" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
+                    <p id="kpi-fat-qty" class="text-xs font-medium text-indigo-600 mt-0.5">0 pedidos</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs relative flex flex-col justify-between min-h-[175px]">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
+                <div class="border-b border-slate-100 pb-2 mb-2">
+                    <div class="flex justify-between items-center">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Embarcado</p>
+                        <span class="text-[9px] bg-emerald-50 text-emerald-700 font-extrabold px-1 rounded">Por Exped.</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 text-[10px] text-slate-500 mt-1">
+                        <input type="date" id="date-start-emb" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                        <span>a</span>
+                        <input type="date" id="date-end-emb" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                    </div>
+                </div>
+                <div>
+                    <h3 id="kpi-emb-val" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
+                    <p id="kpi-emb-qty" class="text-xs font-medium text-emerald-600 mt-0.5">0 pedidos</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs relative flex flex-col justify-between min-h-[175px]">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500"></div>
+                <div class="border-b border-slate-100 pb-2 mb-2">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Não Embarcado</p>
+                    <div class="flex items-center justify-between gap-1 text-[10px] text-slate-500 mt-1">
+                        <input type="date" id="date-start-nemb" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                        <span>a</span>
+                        <input type="date" id="date-end-nemb" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                    </div>
+                </div>
+                <div>
+                    <h3 id="kpi-nemb-val" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
+                    <p id="kpi-nemb-qty" class="text-xs font-medium text-amber-600 mt-0.5">0 pedidos</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs relative flex flex-col justify-between min-h-[175px]">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-violet-600"></div>
+                <div class="border-b border-slate-100 pb-2 mb-2">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Agendamento</p>
+                    <div class="flex items-center justify-between gap-1 text-[10px] text-slate-500 mt-1">
+                        <input type="date" id="date-start-age" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                        <span>a</span>
+                        <input type="date" id="date-end-age" onchange="renderDashboard(true)" class="bg-slate-50 border border-slate-200 rounded px-1 py-0.5 w-full outline-none">
+                    </div>
+                </div>
+                <div>
+                    <h3 id="kpi-age-val" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
+                    <p id="kpi-age-qty" class="text-xs font-medium text-violet-600 mt-0.5">0 pedidos</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-xs lg:col-span-2 flex flex-col">
+                <h3 class="text-base font-bold text-slate-900 mb-4">Evolução Diária</h3>
+                <div class="relative grow min-h-[300px]"><canvas id="dailyTrendChart"></canvas></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col">
+                <h3 class="text-base font-bold text-slate-900 mb-4">Ranking por Grupo de Loja</h3>
+                <div class="grow overflow-y-auto max-h-[320px] space-y-3" id="rankingList"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-slate-50">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Visão Geral dos Pedidos (Aba 'Fonte')</h3>
+                    <p class="text-xs text-slate-400">Refine as linhas exibidas usando os filtros do cabeçalho abaixo</p>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3 grow justify-end">
+                    <div class="w-full sm:w-auto">
+                        <input type="text" id="searchNFInput" oninput="renderDashboard(true)" placeholder="Filtrar por NF..." class="w-full bg-white text-xs border border-slate-200 rounded-lg px-3 py-2 outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1.5 rounded-lg text-xs">
+                        <label class="text-slate-400 font-medium">Agend.:</label>
+                        <select id="tableFilterAgendamento" onchange="renderDashboard(true)" class="outline-none font-bold text-slate-700 bg-transparent cursor-pointer">
+                            <option value="TODOS">Todos</option>
+                            <option value="SIM">Sim</option>
+                            <option value="NAO">Não</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1.5 rounded-lg text-xs">
+                        <label class="text-slate-400 font-medium">Status:</label>
+                        <select id="tableFilterStatus" onchange="renderDashboard(true)" class="outline-none font-bold text-slate-700 bg-transparent cursor-pointer">
+                            <option value="TODOS">Todos</option>
+                            <option value="EMBARCADO">Embarcado</option>
+                            <option value="PENDENTE">Pendente</option>
+                        </select>
+                    </div>
+                </div>
+
+                <span id="table-count" class="bg-indigo-50 text-indigo-700 text-xs font-semibold px-2.5 py-1 rounded-full border border-indigo-100 self-start lg:self-auto">0 registros</span>
+            </div>
+            
+            <div class="overflow-x-auto max-h-[450px]">
+                <table class="w-full text-left text-sm border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 font-semibold uppercase text-xs border-b sticky top-0 z-10 shadow-3xs">
+                            <th class="px-4 py-3">Pré-fat</th>
+                            <th class="px-4 py-3">Grupo de Loja</th>
+                            <th class="px-4 py-3">Pedido</th>
+                            <th class="px-4 py-3">Data do Fat</th>
+                            <th class="px-4 py-3 text-right">Valor</th>
+                            <th class="px-4 py-3 text-right">Qtde</th>
+                            <th class="px-4 py-3">NF</th>
+                            <th class="px-4 py-3 text-center">DPE</th>
+                            <th class="px-4 py-3 text-center">Agendamento</th>
+                            <th class="px-4 py-3 text-center">Data Agend.</th>
+                            <th class="px-4 py-3 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="dataModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full flex flex-col shadow-xl">
+            <div class="px-6 py-4 border-b flex justify-between font-bold"><h2>Gerenciar JSON Interno</h2><button onclick="toggleDataModal()">&times;</button></div>
+            <div class="p-6"><textarea id="jsonTextArea" class="w-full h-80 font-mono text-xs p-4 border rounded-xl bg-slate-50"></textarea></div>
+            <div class="px-6 py-4 border-t bg-slate-50 flex justify-end gap-3">
+                <button onclick="toggleDataModal()" class="px-4 py-2 border rounded-lg text-sm bg-white">Fechar</button>
+                <button onclick="saveNewData()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let dashboardData = [];
+        let dailyChartInstance = null;
+
+        const formatCurrency = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+        const formatNumber = (val) => new Intl.NumberFormat('pt-BR').format(val);
+
+        function cleanDate(dateStr) {
+            if (!dateStr) return '';
+            if (dateStr instanceof Date) return dateStr.toISOString().split('T')[0];
+            if (typeof dateStr === 'number') {
+                let utc_days  = Math.floor(dateStr - 25569);
+                let date_info = new Date(utc_days * 86400 * 1000);
+                return date_info.toISOString().split('T')[0];
+            }
+            let str = String(dateStr).split(' ')[0].trim();
+            if(str.includes('/')) {
+                let p = str.split('/');
+                if(p[2].length === 4) return `${p[2]}-${p[1]}-${p[0]}`;
+            }
+            return str;
+        }
+
+        function normalizeKeyString(str) {
+            return String(str).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").trim();
+        }
+
+        function cleanNumericValue(val) {
+            if (val === null || val === undefined) return 0;
+            if (typeof val === 'number') return val;
+            let str = String(val).replace('R$', '').replace(/\s/g, '').trim();
+            if (str.includes(',') && str.includes('.')) {
+                if (str.indexOf('.') < str.indexOf(',')) str = str.replace(/\./g, '').replace(',', '.');
+                else str = str.replace(/,/g, '');
+            } else if (str.includes(',')) str = str.replace(',', '.');
+            let p = parseFloat(str);
+            return isNaN(p) ? 0 : p;
+        }
+
+        function registrarLogAlteracao(rowTarget) {
+            const agora = new Date();
+            const dia = String(agora.getDate()).padStart(2, '0');
+            const mes = String(agora.getMonth() + 1).padStart(2, '0');
+            const ano = agora.getFullYear();
+            const hora = String(agora.getHours()).padStart(2, '0');
+            const min = String(agora.getMinutes()).padStart(2, '0');
+            rowTarget['Data_Alteracao_Status'] = `${dia}/${mes}/${ano} ${hora}:${min}`;
+        }
+
+        function handleStatusChange(rowId, newStatusValue) {
+            const rowTarget = dashboardData.find(r => r.id === parseInt(rowId));
+            if (rowTarget) {
+                rowTarget['Status'] = newStatusValue;
+                registrarLogAlteracao(rowTarget);
+                renderDashboard(false);
+            }
+        }
+
+        function handleAgendamentoChange(rowId, newValue) {
+            const rowTarget = dashboardData.find(r => r.id === parseInt(rowId));
+            if (rowTarget) {
+                rowTarget['Agendamento (Sim/Não)'] = newValue;
+                registrarLogAlteracao(rowTarget);
+                renderDashboard(false);
+            }
+        }
+
+        function handleDataAgendamentoChange(rowId, newValue) {
+            const rowTarget = dashboardData.find(r => r.id === parseInt(rowId));
+            if (rowTarget) {
+                rowTarget['Data do Agendamento'] = newValue;
+                registrarLogAlteracao(rowTarget);
+                renderDashboard(false);
+            }
+        }
+
+        function resetarDashboard() {
+            if(confirm("Deseja realmente limpar todo o histórico acumulado na tela?")) {
+                dashboardData = [];
+                renderDashboard(true);
+            }
+        }
+
+        function renderDashboard(rebuildTable = true) {
+            const searchNF = document.getElementById('searchNFInput').value.trim();
+            const filterAgend = document.getElementById('tableFilterAgendamento').value;
+            const filterStat = document.getElementById('tableFilterStatus').value;
+
+            const sFat = document.getElementById('date-start-fat').value, eFat = document.getElementById('date-end-fat').value;
+            const sEmb = document.getElementById('date-start-emb').value, eEmb = document.getElementById('date-end-emb').value;
+            const sNemb = document.getElementById('date-start-nemb').value, eNemb = document.getElementById('date-end-nemb').value;
+            const sAge = document.getElementById('date-start-age').value, eAge = document.getElementById('date-end-age').value;
+
+            let fatVal = 0, fatCount = 0;
+            let embVal = 0, embCount = 0;
+            let nembVal = 0, nembCount = 0;
+            let ageVal = 0, ageCount = 0;
+
+            let rowsToDisplay = [];
+
+            dashboardData.forEach(row => {
+                const dFat = cleanDate(row['Data do Fat']);
+                const dExp = cleanDate(row['Data da Exped'] || row['Data do Fat']);
+                const val = parseFloat(row['Valor']) || 0;
+                const status = (row['Status'] || '').toUpperCase().trim();
+                
+                const isEmbarcado = (status === 'EMBARCADO' || status === 'SIM' || row['Embarque'] === true || status === '100');
+                const isAgendamento = (row['Agendamento (Sim/Não)'] || '').toUpperCase().trim() === 'SIM';
+                const nfStr = String(row['NF'] || '');
+
+                if (!sFat || (dFat >= sFat && (!eFat || dFat <= eFat))) { fatVal += val; fatCount++; }
+                if (isEmbarcado && (!sEmb || (dExp >= sEmb && (!eEmb || dExp <= eEmb)))) { embVal += val; embCount++; }
+                if (!isEmbarcado && (!sNemb || (dFat >= sNemb && (!eNemb || dFat <= eNemb)))) { nembVal += val; nembCount++; }
+                if (isAgendamento && (!sAge || (dFat >= sAge && (!eAge || dFat <= eAge)))) { ageVal += val; ageCount++; }
+
+                if (searchNF && !nfStr.includes(searchNF)) return;
+                if (filterAgend === 'SIM' && !isAgendamento) return;
+                if (filterAgend === 'NAO' && isAgendamento) return;
+                if (filterStat === 'EMBARCADO' && !isEmbarcado) return;
+                if (filterStat === 'PENDENTE' && isEmbarcado) return;
+
+                rowsToDisplay.push(row);
+            });
+
+            document.getElementById('kpi-fat-val').innerText = formatCurrency(fatVal);
+            document.getElementById('kpi-fat-qty').innerText = `${formatNumber(fatCount)} pedidos`;
+            document.getElementById('kpi-emb-val').innerText = formatCurrency(embVal);
+            document.getElementById('kpi-emb-qty').innerText = `${formatNumber(embCount)} pedidos`;
+            document.getElementById('kpi-nemb-val').innerText = formatCurrency(nembVal);
+            document.getElementById('kpi-nemb-qty').innerText = `${formatNumber(nembCount)} pedidos`;
+            document.getElementById('kpi-age-val').innerText = formatCurrency(ageVal);
+            document.getElementById('kpi-age-qty').innerText = `${formatNumber(ageCount)} pedidos`;
+
+            const rankingMap = {}, dailyMap = {};
+            rowsToDisplay.forEach(row => {
+                const val = parseFloat(row['Valor']) || 0;
+                const status = (row['Status'] || '').toUpperCase().trim();
+                const isEmbarcado = (status === 'EMBARCADO' || status === 'SIM' || row['Embarque'] === true || status === '100');
+                const dFat = cleanDate(row['Data do Fat']);
+                const group = row['Grupo de Loja'] || 'OUTROS';
+                rankingMap[group] = (rankingMap[group] || 0) + val;
+                if (dFat) {
+                    if (!dailyMap[dFat]) dailyMap[dFat] = { faturado: 0, embarcado: 0 };
+                    dailyMap[dFat].faturado += val;
+                    if (isEmbarcado) dailyMap[dFat].embarcado += val;
+                }
+            });
+
+            const sortedRanking = Object.entries(rankingMap).sort((a,b) => b[1] - a[1]);
+            const rankingContainer = document.getElementById('rankingList');
+            rankingContainer.innerHTML = '';
+            sortedRanking.forEach(([group, val], index) => {
+                const maxVal = sortedRanking[0][1] || 1;
+                rankingContainer.insertAdjacentHTML('beforeend', `
+                    <div class="text-xs">
+                        <div class="flex justify-between font-semibold"><span>${index+1}. ${group}</span><span>${formatCurrency(val)}</span></div>
+                        <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-0.5"><div class="bg-indigo-600 h-full" style="width: ${(val/maxVal)*100}%"></div></div>
+                    </div>
+                `);
+            });
+
+            if (rebuildTable) {
+                const tbody = document.getElementById('dataTableBody');
+                tbody.innerHTML = '';
+                document.getElementById('table-count').innerText = `${rowsToDisplay.length} registros`;
+                rowsToDisplay.slice(0, 150).forEach((row) => {
+                    const statusStr = (row['Status'] || '').toUpperCase().trim();
+                    const isEmb = (statusStr === 'EMBARCADO' || statusStr === 'SIM' || row['Embarque'] === true || statusStr === '100');
+                    const isAgeSim = (row['Agendamento (Sim/Não)'] || '').toUpperCase().trim() === 'SIM';
+                    const dtAgeClean = cleanDate(row['Data do Agendamento']);
+
+                    tbody.insertAdjacentHTML('beforeend', `
+                        <tr class="border-b text-xs hover:bg-slate-50 transition-colors">
+                            <td class="px-4 py-3 font-mono">${row['Pré-fat'] || '-'}</td>
+                            <td class="px-4 py-3 font-semibold truncate max-w-[150px]">${row['Grupo de Loja'] || '-'}</td>
+                            <td class="px-4 py-3 font-mono">${row['Pedido Venda'] || '-'}</td>
+                            <td class="px-4 py-3">${cleanDate(row['Data do Fat'])}</td>
+                            <td class="px-4 py-3 text-right font-bold">${formatCurrency(row['Valor'])}</td>
+                            <td class="px-4 py-3 text-right text-slate-500">${row['Qtde. Produtos'] || 0}</td>
+                            <td class="px-4 py-3 font-mono font-bold text-slate-700">${row['NF'] || '-'}</td>
+                            <td class="px-4 py-3 text-center bg-amber-50/20 font-bold">${row['DPE'] ?? '-'}</td>
+                            
+                            <td class="px-4 py-3 text-center">
+                                <select onchange="handleAgendamentoChange(${row.id}, this.value); this.className='border rounded px-1 py-0.5 font-bold cursor-pointer ' + (this.value=='SIM'?'bg-violet-50 text-violet-700':'bg-slate-100 text-slate-600');" class="border rounded px-1 py-0.5 font-bold cursor-pointer ${isAgeSim ? 'bg-violet-50 text-violet-700':'bg-slate-100 text-slate-600'}">
+                                    <option value="SIM" ${isAgeSim?'selected':''}>Sim</option>
+                                    <option value="NÃO" ${!isAgeSim?'selected':''}>Não</option>
+                                </select>
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <input type="date" value="${dtAgeClean}" onchange="handleDataAgendamentoChange(${row.id}, this.value)" class="bg-white border rounded px-1 py-0.5 outline-none font-mono text-[11px] text-slate-700 focus:ring-1 focus:ring-violet-500">
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <select onchange="handleStatusChange(${row.id}, this.value); this.className='border rounded px-1 py-0.5 font-bold cursor-pointer ' + (this.value=='EMBARCADO'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700');" class="border rounded px-1 py-0.5 font-bold cursor-pointer ${isEmb ? 'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}">
+                                    <option value="EMBARCADO" ${isEmb?'selected':''}>Embarcado</option>
+                                    <option value="PENDENTE" ${!isEmb?'selected':''}>Pendente</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `);
+                });
+            }
+
+            const sortedDates = Object.keys(dailyMap).sort();
+            if (dailyChartInstance) dailyChartInstance.destroy();
+            const ctx = document.getElementById('dailyTrendChart').getContext('2d');
+            dailyChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sortedDates.map(d => d.split('-').reverse().slice(0,2).join('/')),
+                    datasets: [
+                        { label: 'Faturado', data: sortedDates.map(d => dailyMap[d].faturado), borderColor: '#4f46e5', tension: 0.1, borderWidth: 2 },
+                        { label: 'Embarcado', data: sortedDates.map(d => dailyMap[d].embarcado), borderColor: '#10b981', tension: 0.1, borderWidth: 2 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function handleXLSXUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                
+                let sheetName = workbook.SheetNames[0];
+                for(let name of workbook.SheetNames) {
+                    if(name.toLowerCase().includes('fonte')) { sheetName = name; break; }
+                }
+
+                const worksheet = workbook.Sheets[sheetName];
+                const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+
+                // Descobre o maior ID atual para continuar a contagem incremental
+                let currentMaxId = dashboardData.reduce((max, r) => r.id > max ? r.id : max, 0);
+
+                const newMappedRows = rawRows.map((row, idx) => {
+                    const rowKeysNormalized = {};
+                    Object.keys(row).forEach(k => { rowKeysNormalized[normalizeKeyString(k)] = row[k]; });
+                    const findValue = (aliases) => {
+                        for(let alias of aliases) {
+                            let normAlias = normalizeKeyString(alias);
+                            if (rowKeysNormalized[normAlias] !== undefined) return rowKeysNormalized[normAlias];
+                        }
+                        return null;
+                    };
+                    
+                    let ageValRaw = findValue(["agendamentosimnao", "agendamento"]);
+                    let ageString = "NÃO";
+                    if(ageValRaw && String(ageValRaw).toUpperCase().trim().includes("SIM")) { ageString = "SIM"; }
+
+                    return {
+                        id: currentMaxId + idx + 1, // Continua a ID de onde parou
+                        "Pré-fat": findValue(["prefaturamento", "prefat"]),
+                        "Grupo de Loja": findValue(["grupolojacliente", "grupo", "grupodeloja"]),
+                        "Pedido Venda": findValue(["pedidovenda", "pedido"]),
+                        "Data do Fat": findValue(["data", "datafat", "datafaturamento"]),
+                        "Data da Exped": findValue(["dataexped", "dataexpedicao", "dataemissaocte", "dataentregaerpedid", "dataproc"]), 
+                        "Valor": cleanNumericValue(findValue(["valor", "valortotal", "valorbruto"])),
+                        "Qtde. Produtos": findValue(["qtdeprodutos", "quantidade", "qtd"]),
+                        "NF": findValue(["notafaixa", "nota", "nf"]),
+                        "DPE": findValue(["dpe"]) || 0,
+                        "Status": findValue(["status", "situacao"]),
+                        "Agendamento (Sim/Não)": ageString,
+                        "Data do Agendamento": cleanDate(findValue(["datadoagendamento", "dataagendamento"])),
+                        "Data_Alteracao_Status": ""
+                    };
+                }).filter(row => row['Grupo de Loja'] && row['Data do Fat']);
+                
+                // NOVIDADE: Em vez de substituir, ele CONCATENA (Soma) os dados novos com os antigos
+                dashboardData = dashboardData.concat(newMappedRows);
+                
+                if(dashboardData.length > 0){
+                    const dates = dashboardData.map(d => cleanDate(d['Data do Fat'])).filter(Boolean).sort();
+                    if(dates.length > 0){
+                        document.getElementById('date-start-fat').value = dates[0];
+                        document.getElementById('date-end-fat').value = dates[dates.length - 1];
+                        document.getElementById('date-start-emb').value = dates[0];
+                        document.getElementById('date-end-emb').value = dates[dates.length - 1];
+                        document.getElementById('date-start-nemb').value = dates[0];
+                        document.getElementById('date-end-nemb').value = dates[dates.length - 1];
+                        document.getElementById('date-start-age').value = dates[0];
+                        document.getElementById('date-end-age').value = dates[dates.length - 1];
+                    }
+                }
+                renderDashboard(true);
+                alert("Arquivo adicionado com sucesso! Os novos pedidos foram somados ao histórico atual.");
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        function toggleDataModal() { 
+            document.getElementById('jsonTextArea').value = JSON.stringify(dashboardData, null, 4);
+            document.getElementById('dataModal').classList.toggle('hidden'); 
+        }
+        function saveNewData() {
+            try { dashboardData = JSON.parse(document.getElementById('jsonTextArea').value); renderDashboard(true); toggleDataModal(); } catch (e) { alert("JSON inválido"); }
+        }
+    </script>
+</body>
+</html>
